@@ -443,6 +443,36 @@ const GEN={pop:{name:"Pop",bpm:104,loop:[0,4,5,3],mode:"major",unst:2,sync:true,
 const REG={verse:{c:2,pk:2,lo:-1,hi:5,leap:3,talky:true},pre:{c:3,pk:2,lo:0,hi:7,leap:3,talky:true},chorus:{c:4,pk:3,lo:2,hi:9,leap:4,talky:false},bridge:{c:3,pk:2,lo:0,hi:7,leap:4,talky:false}};
 function moodOf(o,mood,def){if(o.mood==="major"||o.mood==="minor")return [o.mood,"set by you"];const d=mood.d.length,b=mood.b.length;const hits=[...new Set(mood.d.concat(mood.b))].slice(0,3);
  const m=def==="minor"?(b>d+1?"major":"minor"):(d>b?"minor":"major");return [m,hits.length?"from “"+hits.join("”, “")+"”":(def==="minor"?"the genre’s default":"no strong mood words, so bright by default")];}
+function paintDir(S){const out=S.map(()=>0),done=new Set();S.forEach((s,i)=>{if(i===0||done.has(s.wi))return;const w=s.word.toLowerCase().replace(/[^a-z]/g,"");const up=UPW.has(w),dn=DNW.has(w);if(!up&&!dn)return;const sole=S.filter(x=>x.wi===s.wi).length===1;if(!s.stress&&!sole)return;done.add(s.wi);out[i]=up?1:-1;});return out;}
+function solve(S,o){const n=S.length,lo=o.lo-1,hi=o.hi+1,P=[];for(let p=lo;p<=hi;p++)P.push(p);
+ const U=(i,p)=>{let c=o.mid!=null?0.1*Math.abs(p-o.mid):0;if(p<o.lo||p>o.hi)c+=2.5;const pr=o.pref[i];if(pr)c+=pr.w*Math.abs(p-pr.c);
+  if(o.pent&&!o.pent(p))c+=S[i].stress?0.9:0.35;
+  if(o.chord&&S[i].stress&&!o.chord(i,p))c+=o.strong(i)?3.5:0.5;
+  if(o.peakI>=0&&i!==o.peakI&&p>=o.peakS)c+=1.2*(p-o.peakS+1);return c;};
+ const RC=o.talky?[0,0,0.15,0.7,2.6]:[0,0,0.35,1.3,3.2];
+ // move state: 0..3 = repeated note runs of 1..4; 4+ = moving: 4+(up?0:4)+rev*2+leap
+ let cur=new Map();P.forEach((p,pi)=>cur.set(pi*12,{c:U(0,p),pi,m:0,bk:null}));
+ for(let i=1;i<n;i++){const nx=new Map();const u=P.map(p=>U(i,p));const s=S[i],big=o.big(i),pt=o.paint[i],fn=!s.stress&&FUNC.has(s.word.toLowerCase().replace(/[^a-z']/g,""))&&S.filter(x=>x.wi===s.wi).length===1;
+  cur.forEach(st=>{const q=P[st.pi],m=st.m,mv=m>=4,pdir=mv?(m<8?1:-1):0,prev=mv?((m-4)%4):0,prev_rev=prev>=2,prev_leap=prev%2===1;
+   P.forEach((p,pi)=>{const d=p-q,a=Math.abs(d);let c=a<5?[0,0,0.2,0.8,1.5][a]:3+(a-5)*1.5,nm;
+    if(a>=3&&big)c=Math.max(0,c-0.9);
+    if(a===0){const r=mv?1:Math.min(m+1,3);c+=RC[r+1];nm=r;}
+    else{const dir=Math.sign(d),rev=pdir!==0&&dir!==pdir;if(rev&&prev_rev)c+=0.55;if(prev_leap&&!rev)c+=0.8;nm=4+(dir>0?0:4)+(rev?2:0)+(a>=3?1:0);}
+    if(!s.stress&&!pt&&d>1)c+=0.5*(d-1);if(fn&&d>0)c+=0.6;
+    if(pt===1)c+=3*Math.max(0,2-d);else if(pt===-1)c+=3*Math.max(0,2+d);
+    if(o.q&&i===n-1&&d<=0)c+=2.5;
+    const k=pi*12+nm,tot=st.c+c+u[pi];const ex=nx.get(k);if(!ex||tot<ex.c)nx.set(k,{c:tot,pi,m:nm,bk:st});});});
+  cur=nx;}
+ let best=null;cur.forEach(st=>{if(!best||st.c<best.c)best=st;});const out=[];for(let st=best;st;st=st.bk)out.unshift(P[st.pi]);
+ return {steps:out,cost:best.c,count:Math.pow(P.length,n)};}
+function fmtN(x){if(x<1e3)return String(Math.round(x));const u=[[1e15,"quadrillion"],[1e12,"trillion"],[1e9,"billion"],[1e6,"million"],[1e3,"thousand"]];for(const [v,w] of u)if(x>=v){const m=x/v;return (m>=100?Math.round(m):m>=10?Math.round(m):Math.round(m*10)/10).toLocaleString("en-US")+" "+w;}return String(x);}
+function explain(S,steps,o){const n=S.length;S.forEach((s,i)=>{const p=steps[i],q=i?steps[i-1]:null,nx=i<n-1?steps[i+1]:null;s.why=s.why||[];
+  if(!s.stress&&!s.why.length){if(i===0)s.why.push("Pickup into the first strong beat");else if(p===q)s.why.push("Unstressed, repeating the last note: close to how you’d say it");else if(nx!=null&&((p>q&&p<nx)||(p<q&&p>nx)))s.why.push("Unstressed, a passing step toward the next strong syllable");else s.why.push("Unstressed, a neighbour note that keeps the line moving");}
+  if(o.chord&&s.stress&&o.strong(i)&&o.chord(i,p))s.why.push("A tone of the "+o.chordName(i)+" chord under it, so the beat feels settled");
+  if(q!=null&&Math.abs(p-q)>=3&&!o.paint[i])s.why.push(o.big(i)?"A leap of "+Math.abs(p-q)+" steps, saved for a big held word":"A leap of "+Math.abs(p-q)+" steps for contrast; the melody steps back after it");
+  if(o.paint[i]&&q!=null){if(o.paint[i]>0&&p>q)s.why.push("Word painting: “"+s.word+"” reaches up, so the melody climbs with it");else if(o.paint[i]<0&&p<q)s.why.push("Word painting: “"+s.word+"” goes down, so the melody drops with it");}
+  if(o.q&&i===n-1&&q!=null&&p>q)s.why.push("Question: the last note lifts, the way your voice does when you ask");});
+ S[0].why.push("LyMe scored all "+fmtN(o.count)+" possible melodies for this line and kept the best one");}
 function extractHit(text,o){const G=GEN[o.dir]||GEN.pop;const so=o.stress||{},po=o.pitch||{};const mood={d:[],b:[]};
  const st=structure(text,o);const lines=st.lines.map((l,li)=>buildLine(l,li,so,mood));rhymes(lines);
  const [mode,moodWhy]=moodOf(o,mood,G.mode);const scale=mode==="minor"?MINOR:MAJOR,tonic=mode==="minor"?57:60;const CN=mode==="minor"?MINN:MAJN;
@@ -469,24 +499,26 @@ function extractHit(text,o){const G=GEN[o.dir]||GEN.pop;const so=o.stress||{},po
    else if(L.k%2===0){target=L.sec==="chorus"?4:2;cad="Open ending: the thought carries into the next line";}
    else{target=L.sec==="chorus"?5:1;cad="A suspended ending that leans toward the next line";}
    if(L.rhymesWith!=null&&!L.lastInStanza){const P=lines[L.rhymesWith];if(P.sec===L.sec&&P.target!=null){target=P.target;}cad+=" · rhymes with line "+(L.rhymesWith+1);}
-   target=Math.max(R.lo,Math.min(R.hi,target));L.target=target;L.cad=cad;
+   const pd=paintDir(S),lw0=S[n-1].word.toLowerCase().replace(/[^a-z]/g,""),lastPd=UPW.has(lw0)?1:DNW.has(lw0)?-1:0;
+   if(lastPd<0&&L.end!=="?"){const lowT=target-7>=R.lo-1?target-7:R.lo;if(lowT<target){target=lowT;cad="Ends low: the line finishes on “"+S[n-1].word+"”, so the melody sinks with it";}}
+   else if(lastPd>0&&target<R.c+2){target=target+7<=R.hi+1?target+7:R.hi;cad="Ends high: the line finishes on “"+S[n-1].word+"”, so the melody climbs with it";}
+   target=Math.max(R.lo-1,Math.min(R.hi+1,target));L.target=target;L.cad=cad;
    const stI=[];S.forEach((s,i)=>{if(s.stress)stI.push(i);});const ls=stI.length?stI[stI.length-1]:n-1;const trail=n-1-ls;const inner=stI.filter(i=>i!==ls);
    const model=L.k>=2?lines.find(x=>x.stz===L.stz&&x.k===L.k-2&&x.innerSteps&&x.innerSteps.length>=2):null;
-   const useM=model&&Math.abs(model.innerSteps.length-inner.length)<=2;
+   const useM=model&&Math.abs(model.innerSteps.length-inner.length)<=2;const pref=S.map(()=>null);
    inner.forEach((i,k)=>{const s=S[i];s.why=[s.push?"Stressed, pushed an eighth ahead of the beat: syncopation gives it bounce":"Stressed, so it lands on "+bn(s.t)];
-    if(useM){s.step=model.innerSteps[Math.min(k,model.innerSteps.length-1)];if(k===0)L.motif=model.li;s.why.push("Reuses the melodic shape of line "+(model.li+1)+": parallel phrasing makes a song easy to learn");}
-    else{const pos=inner.length>1?k/(inner.length-1):0.5;const c=Math.max(0,R.pk*(1-Math.abs(pos-0.6)/0.6));s.step=R.c+Math.round(c);}});
+    if(useM){pref[i]={c:model.innerSteps[Math.min(k,model.innerSteps.length-1)],w:1};if(k===0)L.motif=model.li;s.why.push("Reuses the melodic shape of line "+(model.li+1)+": parallel phrasing makes a song easy to learn");}
+    else{const pos=inner.length>1?k/(inner.length-1):0.5;const c=Math.max(0,R.pk*(1-Math.abs(pos-0.6)/0.6));pref[i]={c:R.c+Math.round(c),w:0.45};}});
+   let peakI=-1,peakS=0;
    if(L.hook){let bd=-1,bi=-1;const tw=st.tw,lw=w=>(w||"").toLowerCase().replace(/[^a-z']/g,"");const ti=tw?inner.filter(i=>tw.has(lw(S[i].word))):[];
-    if(ti.length){bi=ti.find(i=>S[i].open)??ti[0];S[bi].step=R.c+R.pk;S[bi].why.push("Title peak: your title word “"+S[bi].word+"” gets the line’s high note");}
-    else{inner.forEach(i=>{if(S[i].open&&S[i].dur>=bd){bd=S[i].dur;bi=i;}});if(bi<0&&inner.length)bi=inner[inner.length-1];if(bi>=0){S[bi].step=R.c+R.pk;S[bi].why.push("Hook peak: the line’s high note sits on “"+S[bi].word+"”");}}}
-   const tr=Math.min(trail,2);S[ls].step=L.end==="?"?target-tr:target+tr;S[ls].why=[(S[ls].stress?(S[ls].push?"Last stressed syllable, pushed ahead of the beat into the hold":"Last stressed syllable, on "+bn(S[ls].t)):"Line’s final syllable")];if(!trail)S[ls].why.push(cad);else S[ls].why.push("Sets up the cadence that the trailing syllables finish");
-   for(let j=1;j<=trail;j++){const s=S[ls+j];s.step=j===trail?target:(L.end==="?"?Math.min(target,S[ls].step+j):Math.max(target,S[ls].step-j));s.why=["Unstressed ending, stepping to the cadence"];if(j===trail)s.why.push(cad);}
-   for(let i=0;i<n;i++){if(S[i].step!==undefined)continue;let j=i+1;while(j<n&&S[j].step===undefined)j++;const pv=i-1;
-    if(pv<0){S[i].step=R.talky?S[j].step-(j-i>1?1:0):Math.max(S[j].step-2,S[j].step-(j-i));S[i].why=["Pickup into the first strong beat"];}
-    else{const a=S[pv].step,b=S[j].step;if(R.talky&&Math.abs(b-a)<=2){S[i].step=a;S[i].why=["Unstressed, repeating the last note: verses sit close to speech"];}else if(a===b){S[i].step=a-1;S[i].why=["Unstressed, a neighbour note that keeps the line moving"];}else{S[i].step=b>a?Math.min(a+1,b):b<a?Math.max(a-1,b):a;S[i].why=["Unstressed, a passing step toward the next strong syllable"];}}}
-   S.forEach((s,i)=>{const b0=s.step;s.step=snapP(s.step);if(s.stress&&(s.t%8===0||i===n-1)){s.step=snapC(s.step,s.t);}if(s.step!==b0&&s.stress)s.why.push("Adjusted to fit the "+CN[root(s.t)]+" chord under it");});
-   for(let i=1;i<n;i++){const d=S[i].step-S[i-1].step;if(Math.abs(d)>R.leap&&i<ls)S[i].step=snapP(S[i-1].step+Math.sign(d)*R.leap);}
-   paint(S,ls,snapP,R.lo,R.hi);S.forEach(s=>{s.step=Math.max(R.lo-1,Math.min(R.hi+1,s.step));});
+    if(ti.length){bi=ti.find(i=>S[i].open)??ti[0];S[bi].why.push("Title peak: your title word “"+S[bi].word+"” gets the line’s high note");}
+    else{const upI=inner.find(i=>pd[i]>0);if(upI!=null){bi=upI;}else inner.forEach(i=>{if(pd[i]>=0&&S[i].open&&S[i].dur>=bd){bd=S[i].dur;bi=i;}});if(bi<0&&inner.length)bi=inner[inner.length-1];if(bi>=0)S[bi].why.push("Hook peak: the line’s high note sits on “"+S[bi].word+"”");}
+    if(bi>=0){peakI=bi;peakS=R.c+R.pk;pref[bi]={c:peakS,w:2};}}
+   const tr=Math.min(trail,2);if(ls!==n-1)pref[ls]={c:L.end==="?"?target-tr:target+tr,w:0.8};pref[n-1]={c:target,w:2.5};
+   S[ls].why=[(S[ls].stress?(S[ls].push?"Last stressed syllable, pushed ahead of the beat into the hold":"Last stressed syllable, on "+bn(S[ls].t)):"Line’s final syllable")];if(!trail)S[ls].why.push(cad);else S[ls].why.push("Sets up the cadence that the trailing syllables finish");
+   for(let j=1;j<=trail;j++){const s=S[ls+j];s.why=["Unstressed ending, stepping to the cadence"];if(j===trail)s.why.push(cad);}
+   const opt={mid:R.c+1,lo:R.lo,hi:R.hi,talky:R.talky,pref,peakI,peakS,paint:pd,q:L.end==="?",pent:p=>PENT.includes(deg(p)),chord:(i,p)=>tones(root(S[i].t)).includes(deg(p)),chordName:i=>CN[root(S[i].t)],strong:i=>S[i].t%8===0||i===n-1,big:i=>S[i].stress&&S[i].open&&(S[i].dur>=4||i===peakI)};
+   const sol=solve(S,opt);S.forEach((s,i)=>{s.step=sol.steps[i];});opt.count=sol.count;L.score=sol.cost;explain(S,sol.steps,opt);
    if(L.rlock!=null)S[0].why.push("Same rhythm as line "+(L.rlock+1)+": matching lines lock into one rhythmic hook");
    L.inner=inner;L.innerSteps=inner.map(i=>S[i].step);}
   seen[nk]=seen[nk]||L;finishNotes(L,po);});
@@ -510,12 +542,11 @@ function extractClassic(text,o){const so=o.stress||{},po=o.pitch||{};const mood=
   const stI=[];S.forEach((s,i)=>{if(s.stress)stI.push(i);});const ls=stI.length?stI[stI.length-1]:n-1;const trail=n-1-ls;const inner=stI.filter(i=>i!==ls);const m=inner.length;let pkI=-1,pkV=-99;
   inner.forEach((i,k)=>{const pos=m>1?k/(m-1):0.5;const c=Math.max(0,peak*(1-Math.abs(pos-0.6)/0.6));const vb=["ee","ih","eye"].includes(S[i].vowel)?1:0;S[i].step=base+Math.round(c)+vb;S[i].why=["Stressed syllable, so it lands on "+B(S[i].t)];if(vb)S[i].why.push("Bright “"+SAY[S[i].vowel]+"” vowel nudges it up a step");if(S[i].step>pkV){pkV=S[i].step;pkI=i;}});
   if(pkI>=0&&m>1)S[pkI].why.push("Peak of the line’s arc");
-  const tr=Math.min(trail,2);S[ls].step=rising?target-tr:target+tr;S[ls].why=[S[ls].stress?"Last stressed syllable, on "+B(S[ls].t):"Line’s final syllable"];S[ls].why.push(trail?"Sets up the cadence that the trailing syllables finish":cad);
-  for(let j=1;j<=trail;j++){const s=S[ls+j];s.step=j===trail?target:(rising?Math.min(target,S[ls].step+j):Math.max(target,S[ls].step-j));s.why=["Unstressed ending, stepping to the cadence"];if(j===trail)s.why.push(cad);}
-  for(let i=0;i<n;i++){if(S[i].step!==undefined)continue;let j=i+1;while(j<n&&S[j].step===undefined)j++;const pv=i-1;
-   if(pv<0){S[i].step=Math.max(S[j].step-2,S[j].step-(j-i));S[i].why=["Pickup: unstressed, climbing into the first strong beat"];}
-   else{const a=S[pv].step,b=S[j].step;S[i].step=b>a?Math.min(a+1,b):b<a?Math.max(a-1,b):a;S[i].why=["Unstressed, so it falls between beats ("+B(S[i].t)+")","Passing step toward the next strong syllable"];}}
-  for(let i=1;i<ls;i++){const d=S[i].step-S[i-1].step;if(Math.abs(d)>4)S[i].step=S[i-1].step+Math.sign(d)*4;}paint(S,ls,x=>x,-3,9);
+  const tr=Math.min(trail,2);S[ls].why=[S[ls].stress?"Last stressed syllable, on "+B(S[ls].t):"Line’s final syllable"];S[ls].why.push(trail?"Sets up the cadence that the trailing syllables finish":cad);
+  for(let j=1;j<=trail;j++){const s=S[ls+j];s.why=["Unstressed ending, stepping to the cadence"];if(j===trail)s.why.push(cad);}
+  const pref=S.map(()=>null);inner.forEach(i=>{pref[i]={c:S[i].step,w:0.5};});if(ls!==n-1)pref[ls]={c:rising?target-tr:target+tr,w:0.8};pref[n-1]={c:target,w:2.5};
+  const copt={mid:3,lo:-2,hi:8,talky:false,pref,peakI:-1,peakS:0,paint:paintDir(S),q:rising,pent:null,chord:null,strong:i=>S[i].t%2===0,big:i=>S[i].stress&&S[i].open};
+  const csol=solve(S,copt);S.forEach((s,i)=>{s.step=csol.steps[i];});copt.count=csol.count;L.score=csol.cost;explain(S,csol.steps,copt);
   S.forEach(s=>{s.t*=2;s.dur*=2;});L.start*=2;L.stop*=2;L.inner=inner;L.innerSteps=inner.map(i=>S[i].step);finishNotes(L,po);});
  const midi=s=>tonic+12*Math.floor(s/7)+scale[((s%7)+7)%7];const total=Math.max(0,...lines.map(L=>L.stop||0));const bars=Math.ceil(total/16);
  const CH=mode==="minor"?[["i",[0,2,4]],["iv",[3,5,0]],["v",[4,6,1]],["VI",[5,0,2]],["VII",[6,1,3]]]:[["I",[0,2,4]],["IV",[3,5,0]],["V",[4,6,1]],["vi",[5,0,2]],["ii",[1,3,5]]];
@@ -527,7 +558,7 @@ function extractClassic(text,o){const so=o.stress||{},po=o.pitch||{};const mood=
 function clashes(R){R.lines.forEach(L=>{const S=L.syl,n=S.length;if(!n)return;
  const fnOf=s=>FUNC.has(s.word.toLowerCase().replace(/[^a-z']/g,""))&&S.filter(x=>x.wi===s.wi).length===1;
  S.forEach((s,i)=>{if(s.stress||!fnOf(s)||s.moved||i===n-1)return;const top=Math.max(...S.map(x=>x.step));
-  if(s.step===top&&S.filter(x=>x.step===top).length===1&&n>3){const nb=Math.max(i>0?S[i-1].step:-99,S[i+1]?S[i+1].step:-99);if(nb>-99&&nb<s.step){s.step=nb;(s.why=s.why||[]).push("Kept off the high note: a filler word shouldn’t own the line’s peak");}}
+  if(s.step===top&&S.filter(x=>x.step===top).length===1&&n>3){const nb=Math.max(i>0?S[i-1].step:-99,S[i+1]?S[i+1].step:-99);if(nb>-99&&nb<s.step){const pv=i>0?S[i-1].step:null,nv=S[i+1]?S[i+1].step:null;s.step=[nb,s.step-1,s.step-2].find(c=>c<s.step&&!(c===pv&&c===nv))??nb;(s.why=s.why||[]).push("Kept off the high note: a filler word shouldn’t own the line’s peak");}}
   if(s.dur>=6){s.dur=3;s.held=false;(s.why=s.why||[]).push("Shortened: filler words get short notes, so the line breathes before the next strong word");}});
  const top=Math.max(...S.map(s=>s.step));const topN=S.filter(s=>s.step===top).length;
  S.forEach((s,i)=>{const fn=fnOf(s);let c=null;
