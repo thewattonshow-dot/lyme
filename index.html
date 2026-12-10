@@ -278,6 +278,53 @@ select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10p
 <div class="tips" id="tips"></div>
 </section>
 </div></div>
+<style>
+.sty-head{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;margin-bottom:8px}
+.sty-big{font-size:20px;margin:0 0 4px}
+.sty-big b{color:var(--vio)}
+.sty-sw{display:inline-flex;align-items:center;gap:8px;font-weight:600;min-height:44px;cursor:pointer;white-space:nowrap}
+.sty-sw input{width:20px;height:20px;accent-color:var(--vio)}
+.sty-say{margin:6px 0 14px;padding-left:20px}
+.sty-say li{margin:4px 0}
+.sty-t{margin:4px 0 12px}
+.sty-t th[scope=row]{font-weight:600;color:inherit;font-size:15px}
+.sty-songs{list-style:none;padding:0;margin:8px 0 12px;display:grid;gap:6px}
+.sty-songs li{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:6px 6px 6px 12px;font-size:14px}
+.sty-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.tb.arm,.sa.arm{border-color:var(--bad);color:var(--bad)}
+.sty-form{border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:14px;background:var(--panel);display:grid;gap:10px}
+.sty-form[hidden],.sty-done[hidden],#sty-foot[hidden]{display:none}
+.sty-l{font-weight:700;margin:4px 0 0}
+.sty-form textarea{min-height:140px;font-size:18px}
+.sty-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sty-row label.tb{display:inline-flex;align-items:center}
+.tb.rec{border-color:var(--bad);color:var(--bad)}
+.sty-ck{display:flex;gap:10px;align-items:flex-start;font-size:15px;cursor:pointer}
+.sty-ck input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:var(--vio)}
+.sty-msg{margin:0;min-height:22px;color:var(--mute);font-size:14px}
+.sty-done{margin:12px 0 0;padding:10px 14px;border-radius:10px;background:color-mix(in srgb,var(--vio) 12%,transparent);font-weight:600}
+.tb:disabled{opacity:.45;cursor:not-allowed}
+</style>
+<div class="band" data-tab="coach" style="padding-top:0"><div class="wrap">
+<section class="sec" aria-labelledby="sty-h">
+<h2 id="sty-h">Teach LyMe your style</h2>
+<p>Sing or upload songs you wrote. LyMe listens to the melodies you actually write, then tunes its scoring to your instincts: how you move, how often you leap, how high your choruses climb.</p>
+<div id="sty-card"></div>
+<p class="sty-done" id="sty-done" role="status" hidden></p>
+<div class="sty-form" id="sty-form" hidden>
+<label class="sty-l" for="sty-ly">1. The lyric you sang</label>
+<textarea id="sty-ly" spellcheck="false"></textarea>
+<div class="sty-row"><button type="button" class="tb" id="sty-cur">Use my current song</button></div>
+<p class="sty-l">2. Your voice</p>
+<div class="sty-row"><label class="tb" for="sty-file">Upload a vocal</label><input type="file" id="sty-file" accept="audio/*" hidden><button type="button" class="tb" id="sty-rec">Record yourself singing</button><span class="muted" id="sty-src"></span></div>
+<p class="foot">Works best with just a voice: an a cappella take, a vocal stem, or you singing into your phone. Full mixes with drums and music won’t track well yet.</p>
+<label class="sty-ck"><input type="checkbox" id="sty-ok"><span>I wrote this song or control its rights, and any co-writers agree to LyMe learning from it.</span></label>
+<div class="sty-row"><button type="button" class="tb do" id="sty-go" disabled>Learn my style</button><button type="button" class="tb" id="sty-cancel">Cancel</button></div>
+<p class="sty-msg" id="sty-msg" aria-live="polite"></p>
+</div>
+<p class="foot" id="sty-foot" hidden>Private by design: your recordings never leave this device. LyMe keeps only the notes it heard, not the audio, uses them only for your own melodies, and never shares them or trains anyone else’s model on them. Remove a song or delete everything anytime.</p>
+</section>
+</div></div>
 
 <style>
 .below{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
@@ -445,17 +492,17 @@ function moodOf(o,mood,def){if(o.mood==="major"||o.mood==="minor")return [o.mood
  const m=def==="minor"?(b>d+1?"major":"minor"):(d>b?"minor":"major");return [m,hits.length?"from “"+hits.join("”, “")+"”":(def==="minor"?"the genre’s default":"no strong mood words, so bright by default")];}
 function paintDir(S){const out=S.map(()=>0),done=new Set();S.forEach((s,i)=>{if(i===0||done.has(s.wi))return;const w=s.word.toLowerCase().replace(/[^a-z]/g,"");const up=UPW.has(w),dn=DNW.has(w);if(!up&&!dn)return;const sole=S.filter(x=>x.wi===s.wi).length===1;if(!s.stress&&!sole)return;done.add(s.wi);out[i]=up?1:-1;});return out;}
 function solve(S,o){const n=S.length,lo=o.lo-1,hi=o.hi+1,P=[];for(let p=lo;p<=hi;p++)P.push(p);
- const U=(i,p)=>{let c=o.mid!=null?0.1*Math.abs(p-o.mid):0;if(p<o.lo||p>o.hi)c+=2.5;const pr=o.pref[i];if(pr)c+=pr.w*Math.abs(p-pr.c);
+ const U=(i,p)=>{const Y=o.sty||{step:1,rep:1,big:0.9,mid:0.1};let c=o.mid!=null?Y.mid*Math.abs(p-o.mid):0;if(p<o.lo||p>o.hi)c+=2.5;const pr=o.pref[i];if(pr)c+=pr.w*Math.abs(p-pr.c);
   if(o.pent&&!o.pent(p))c+=S[i].stress?0.9:0.35;
   if(o.chord&&S[i].stress&&!o.chord(i,p))c+=o.strong(i)?3.5:0.5;
   if(o.peakI>=0&&i!==o.peakI&&p>=o.peakS)c+=1.2*(p-o.peakS+1);return c;};
- const RC=o.talky?[0,0,0.15,0.7,2.6]:[0,0,0.35,1.3,3.2];
+ const YS=o.sty||{step:1,rep:1,big:0.9};const RC=(o.talky?[0,0,0.15,0.7,2.6]:[0,0,0.35,1.3,3.2]).map(x=>x*YS.rep);
  // move state: 0..3 = repeated note runs of 1..4; 4+ = moving: 4+(up?0:4)+rev*2+leap
  let cur=new Map();P.forEach((p,pi)=>cur.set(pi*12,{c:U(0,p),pi,m:0,bk:null}));
  for(let i=1;i<n;i++){const nx=new Map();const u=P.map(p=>U(i,p));const s=S[i],big=o.big(i),pt=o.paint[i],fn=!s.stress&&FUNC.has(s.word.toLowerCase().replace(/[^a-z']/g,""))&&S.filter(x=>x.wi===s.wi).length===1;
   cur.forEach(st=>{const q=P[st.pi],m=st.m,mv=m>=4,pdir=mv?(m<8?1:-1):0,prev=mv?((m-4)%4):0,prev_rev=prev>=2,prev_leap=prev%2===1;
-   P.forEach((p,pi)=>{const d=p-q,a=Math.abs(d);let c=a<5?[0,0,0.2,0.8,1.5][a]:3+(a-5)*1.5,nm;
-    if(a>=3&&big)c=Math.max(0,c-0.9);
+   P.forEach((p,pi)=>{const d=p-q,a=Math.abs(d);let c=(a<5?[0,0,0.2,0.8,1.5][a]:3+(a-5)*1.5)*YS.step,nm;
+    if(a>=3&&big)c=Math.max(0,c-YS.big);
     if(a===0){const r=mv?1:Math.min(m+1,3);c+=RC[r+1];nm=r;}
     else{const dir=Math.sign(d),rev=pdir!==0&&dir!==pdir;if(rev&&prev_rev)c+=0.55;if(prev_leap&&!rev)c+=0.8;nm=4+(dir>0?0:4)+(rev?2:0)+(a>=3?1:0);}
     if(!s.stress&&!pt&&d>1)c+=0.5*(d-1);if(fn&&d>0)c+=0.6;
@@ -472,8 +519,8 @@ function explain(S,steps,o){const n=S.length;S.forEach((s,i)=>{const p=steps[i],
   if(q!=null&&Math.abs(p-q)>=3&&!o.paint[i])s.why.push(o.big(i)?"A leap of "+Math.abs(p-q)+" steps, saved for a big held word":"A leap of "+Math.abs(p-q)+" steps for contrast; the melody steps back after it");
   if(o.paint[i]&&q!=null){if(o.paint[i]>0&&p>q)s.why.push("Word painting: “"+s.word+"” reaches up, so the melody climbs with it");else if(o.paint[i]<0&&p<q)s.why.push("Word painting: “"+s.word+"” goes down, so the melody drops with it");}
   if(o.q&&i===n-1&&q!=null&&p>q)s.why.push("Question: the last note lifts, the way your voice does when you ask");});
- S[0].why.push("LyMe scored all "+fmtN(o.count)+" possible melodies for this line and kept the best one");}
-function extractHit(text,o){const G=GEN[o.dir]||GEN.pop;const so=o.stress||{},po=o.pitch||{};const mood={d:[],b:[]};
+ S[0].why.push("LyMe scored all "+fmtN(o.count)+" possible melodies for this line and kept the best one");if(o.sty&&o.sty.n)S[0].why.push("Scored with your learned style, from "+o.sty.n+" of your song"+(o.sty.n===1?"":"s"));}
+function extractHit(text,o){const sty=Object.assign({step:1,rep:1,big:0.9,arc:1,mid:0.1,lift:0,n:0},o.style||{});const G=GEN[o.dir]||GEN.pop;const so=o.stress||{},po=o.pitch||{};const mood={d:[],b:[]};
  const st=structure(text,o);const lines=st.lines.map((l,li)=>buildLine(l,li,so,mood));rhymes(lines);
  const [mode,moodWhy]=moodOf(o,mood,G.mode);const scale=mode==="minor"?MINOR:MAJOR,tonic=mode==="minor"?57:60;const CN=mode==="minor"?MINN:MAJN;
  const PENT=mode==="minor"?[0,2,3,4,6]:[0,1,2,4,5];const deg=s=>((s%7)+7)%7;
@@ -491,7 +538,7 @@ function extractHit(text,o){const G=GEN[o.dir]||GEN.pop;const so=o.stress||{},po
   const last=S[S.length-1];const blockEnd=t+32*Math.max(1,Math.ceil((last.t-t+6)/32));let d=blockEnd-last.t-4;
   d=last.open?Math.max(4,Math.min(14,d)):Math.max(2,Math.min(4,d));last.dur=d;L.stop=last.t+d;t=L.stop+2;});
  const seen={};
- lines.forEach(L=>{const S=L.syl,n=S.length;if(!n)return;const R=REG[L.sec]||REG.verse;const nk=norm(L.text);const twin=seen[nk];
+ lines.forEach(L=>{const S=L.syl,n=S.length;if(!n)return;const R0=REG[L.sec]||REG.verse,lf=L.sec==="chorus"?sty.lift:L.sec==="pre"?Math.round(sty.lift/2):0,R=lf?{...R0,c:R0.c+lf,lo:R0.lo+lf,hi:R0.hi+lf}:R0;const nk=norm(L.text);const twin=seen[nk];
   if(twin&&twin.syl.length===n){S.forEach((s,i)=>{s.step=twin.syl[i].step;s.why=["Same words as line "+(twin.li+1)+", so the same melody: repetition is what makes a hook stick"];});L.motif=twin.li;L.cad=twin.cad;L.target=twin.target;L.innerSteps=twin.innerSteps;L.inner=twin.inner;}
   else{let target,cad;
    if(L.end==="?"){target=R.c+2;cad="Lifts at the end because the line is a question";}
@@ -508,7 +555,7 @@ function extractHit(text,o){const G=GEN[o.dir]||GEN.pop;const so=o.stress||{},po
    const useM=model&&Math.abs(model.innerSteps.length-inner.length)<=2;const pref=S.map(()=>null);
    inner.forEach((i,k)=>{const s=S[i];s.why=[s.push?"Stressed, pushed an eighth ahead of the beat: syncopation gives it bounce":"Stressed, so it lands on "+bn(s.t)];
     if(useM){pref[i]={c:model.innerSteps[Math.min(k,model.innerSteps.length-1)],w:1};if(k===0)L.motif=model.li;s.why.push("Reuses the melodic shape of line "+(model.li+1)+": parallel phrasing makes a song easy to learn");}
-    else{const pos=inner.length>1?k/(inner.length-1):0.5;const c=Math.max(0,R.pk*(1-Math.abs(pos-0.6)/0.6));pref[i]={c:R.c+Math.round(c),w:0.45};}});
+    else{const pos=inner.length>1?k/(inner.length-1):0.5;const c=Math.max(0,R.pk*(1-Math.abs(pos-0.6)/0.6));pref[i]={c:R.c+Math.round(c),w:0.45*sty.arc};}});
    let peakI=-1,peakS=0;
    if(L.hook){let bd=-1,bi=-1;const tw=st.tw,lw=w=>(w||"").toLowerCase().replace(/[^a-z']/g,"");const ti=tw?inner.filter(i=>tw.has(lw(S[i].word))):[];
     if(ti.length){bi=ti.find(i=>S[i].open)??ti[0];S[bi].why.push("Title peak: your title word “"+S[bi].word+"” gets the line’s high note");}
@@ -517,7 +564,7 @@ function extractHit(text,o){const G=GEN[o.dir]||GEN.pop;const so=o.stress||{},po
    const tr=Math.min(trail,2);if(ls!==n-1)pref[ls]={c:L.end==="?"?target-tr:target+tr,w:0.8};pref[n-1]={c:target,w:2.5};
    S[ls].why=[(S[ls].stress?(S[ls].push?"Last stressed syllable, pushed ahead of the beat into the hold":"Last stressed syllable, on "+bn(S[ls].t)):"Line’s final syllable")];if(!trail)S[ls].why.push(cad);else S[ls].why.push("Sets up the cadence that the trailing syllables finish");
    for(let j=1;j<=trail;j++){const s=S[ls+j];s.why=["Unstressed ending, stepping to the cadence"];if(j===trail)s.why.push(cad);}
-   const opt={mid:R.c+1,lo:R.lo,hi:R.hi,talky:R.talky,pref,peakI,peakS,paint:pd,q:L.end==="?",pent:p=>PENT.includes(deg(p)),chord:(i,p)=>tones(root(S[i].t)).includes(deg(p)),chordName:i=>CN[root(S[i].t)],strong:i=>S[i].t%8===0||i===n-1,big:i=>S[i].stress&&S[i].open&&(S[i].dur>=4||i===peakI)};
+   const opt={sty,mid:R.c+1,lo:R.lo,hi:R.hi,talky:R.talky,pref,peakI,peakS,paint:pd,q:L.end==="?",pent:p=>PENT.includes(deg(p)),chord:(i,p)=>tones(root(S[i].t)).includes(deg(p)),chordName:i=>CN[root(S[i].t)],strong:i=>S[i].t%8===0||i===n-1,big:i=>S[i].stress&&S[i].open&&(S[i].dur>=4||i===peakI)};
    const sol=solve(S,opt);S.forEach((s,i)=>{s.step=sol.steps[i];});opt.count=sol.count;L.score=sol.cost;explain(S,sol.steps,opt);
    if(L.rlock!=null)S[0].why.push("Same rhythm as line "+(L.rlock+1)+": matching lines lock into one rhythmic hook");
    L.inner=inner;L.innerSteps=inner.map(i=>S[i].step);}
@@ -629,7 +676,7 @@ const PRESETS=[
 const $=id=>document.getElementById(id);
 const ta=$("lyric"),svg=$("sheet"),sw=$("sw");
 const S={lead:"words",title:"",text:PRESETS[0].t,dir:"pop",section:"auto",tempo:104,mood:"auto",chords:true,drums:true,form:"full",plan:null,stress:{},pitch:{},sel:null,res:null,geo:null,kept:new Set(),showKept:false};
-let DEMO=false,LIB=[],CUR="",DELARM="",delT=0,RH=null,RPOS=0,RTGT="",RLINE=-1,RMORE=false,rRaf=0,DM=null,DM_SB=null;
+let STY={on:true,params:null,samples:[]},TCH=null,STY_DEL="",styDT=0,DEMO=false,LIB=[],CUR="",DELARM="",delT=0,RH=null,RPOS=0,RTGT="",RLINE=-1,RMORE=false,rRaf=0,DM=null,DM_SB=null;
 try{S.title=localStorage.getItem("lyme-title")||"";const v=localStorage.getItem("lyme-lyric-v2");if(v)S.text=v;const d=localStorage.getItem("lyme-dir");if(d&&LyMe.GEN[d]||d==="classic")S.dir=d;const fm=localStorage.getItem("lyme-form");if(fm==="written")S.form="written";const k=localStorage.getItem("lyme-kept");if(k)S.kept=new Set(JSON.parse(k));}catch(e){}
 S.tempo=S.dir==="classic"?84:LyMe.GEN[S.dir].bpm;
 ta.value=S.text;$("dir").value=S.dir;$("tempo").value=S.tempo;$("tempo-o").textContent=S.tempo+" bpm";$("drums").disabled=S.dir==="classic";
@@ -639,7 +686,7 @@ const nm=n=>S.res.NAMES[n%12]+(Math.floor(n/12)-1);
 const DEG=["1 (home)","2","3","4","5","6","7"];
 const SECN={verse:"Verse",pre:"Pre-chorus",chorus:"Chorus",bridge:"Bridge"};
 function save(){if(DEMO)return;try{localStorage.setItem("lyme-title",S.title||"");localStorage.setItem("lyme-lyric-v2",S.text);localStorage.setItem("lyme-dir",S.dir);localStorage.setItem("lyme-form",S.form);localStorage.setItem("lyme-kept",JSON.stringify([...S.kept]));}catch(e){}libSync();}
-function compute(){S.res=LyMe.extract(S.text,{stress:S.stress,pitch:S.pitch,mood:S.beat?S.beat.mode:S.mood,dir:S.dir,section:S.section,title:S.title});beatKey(S.res);try{S.plan=S.res.lines.some(L=>L.syl.length)?songPlan(S.res):null;}catch(e){S.plan=null;}}
+function compute(){S.res=LyMe.extract(S.text,{stress:S.stress,pitch:S.pitch,mood:S.beat?S.beat.mode:S.mood,dir:S.dir,section:S.section,title:S.title,style:styleOpt()});beatKey(S.res);try{S.plan=S.res.lines.some(L=>L.syl.length)?songPlan(S.res):null;}catch(e){S.plan=null;}}
 function facts(){const R=S.res;if(!R.lines.length){$("facts").innerHTML="";return;}
  $("facts").innerHTML=`<span><b>${esc(R.genre)}</b> · ${esc(R.loop)}</span><span>Key <b>${esc(R.key)}</b> (${esc(R.moodWhy)})</span><span>Rhyme <b>${esc(R.lines.map(L=>L.rhyme).join(""))}</b></span><span><b>${R.bars}</b> bars at <b>${S.tempo}</b> bpm</span>`;}
 function draw(){const R=S.res;const ls=R.lines.filter(L=>L.syl.length);
@@ -1287,6 +1334,143 @@ $("dm-x").addEventListener("click",demoExit);
 $("dm-try").addEventListener("click",()=>{demoExit();setTab("write");try{ta.focus({preventScroll:true});}catch(e){}});
 $("dm-re").addEventListener("click",()=>{demoExit();demoStart();});
 addEventListener("keydown",e=>{if(e.key==="Escape"&&DM)demoExit();});
+
+// ---------- Teach LyMe your style ----------
+try{const o=JSON.parse(localStorage.getItem("lyme-style")||"null");if(o&&Array.isArray(o.samples))STY=Object.assign({on:true,params:null,samples:[]},o);}catch(e){}
+function stySave(){try{localStorage.setItem("lyme-style",JSON.stringify(STY));}catch(e){}}
+function styleOpt(){return STY.on&&STY.params&&!DEMO?{...STY.params,n:STY.samples.length}:null;}
+const STY_DEF={step:1,rep:1,big:0.9,arc:1,mid:0.1,lift:0};
+const STY_GRID={step:[0.4,0.6,0.8,1,1.3,1.7],rep:[0.3,0.5,0.75,1,1.5,2.2],big:[0,0.5,0.9,1.4,2],arc:[0.3,0.6,1,1.6,2.4],mid:[0.03,0.06,0.1,0.16,0.25],lift:[-1,0,1,2,3]};
+const yieldUI=()=>new Promise(r=>setTimeout(r,0));
+async function styDecode(blob){const ab=await blob.arrayBuffer();ensure();
+ const buf=await new Promise((res,rej)=>{const p=ctx.decodeAudioData(ab.slice(0),res,rej);if(p&&p.then)p.then(res,rej);});
+ const OC=window.OfflineAudioContext||window.webkitOfflineAudioContext,dur=Math.min(buf.duration,360),sr0=22050;
+ const oc=new OC(1,Math.max(1,Math.ceil(dur*sr0)),sr0);const s=oc.createBufferSource();s.buffer=buf;const lp=oc.createBiquadFilter();lp.type="lowpass";lp.frequency.value=1800;s.connect(lp);lp.connect(oc.destination);s.start(0);
+ const r=oc.startRendering();const out=r&&r.then?await r:await new Promise(res=>{oc.oncomplete=e=>res(e.renderedBuffer);});
+ const y=out.getChannelData(0),n=Math.floor(y.length/3),x=new Float32Array(n);let pk=0;for(let i=0;i<n;i++){const v=(y[3*i]+y[3*i+1]+y[3*i+2])/3;x[i]=v;const a=Math.abs(v);if(a>pk)pk=a;}
+ if(pk>0)for(let i=0;i<n;i++)x[i]/=pk*1.1;return {x,sr:sr0/3,dur:buf.duration};}
+async function styTrack(x,sr,prog){const hop=Math.round(sr*0.01),N=512,F=[],nF=Math.max(0,Math.floor((x.length-N)/hop));
+ for(let k=0;k<nF;k++){const b=x.subarray(k*hop,k*hop+N);let e=0;for(let i=0;i<N;i+=2)e+=b[i]*b[i];e=Math.sqrt(e/(N/2));const f=e>0.02?pitchOf(b,sr):0;F.push({f:f>70&&f<1000?f:0,e});if(k%300===299){prog(k/nF);await yieldUI();}}
+ return {F,hop:hop/sr};}
+function styNotes(F,hop){const m=F.map(o=>o.f?69+12*Math.log2(o.f/440):null);
+ const mm=m.map((v,i)=>{if(v==null)return null;const w=[];for(let k=i-3;k<=i+3;k++)if(m[k]!=null)w.push(m[k]);w.sort((a,b)=>a-b);const md=w[w.length>>1];let x=v;while(x-md>7)x-=12;while(md-x>7)x+=12;return x;});
+ const notes=[];let cur=null;
+ const flush=()=>{if(cur&&cur.p.length>=6){const p=cur.p.slice().sort((a,b)=>a-b);const a=Math.floor(p.length*0.2),b=Math.max(a+1,Math.ceil(p.length*0.8));const mid=p.slice(a,b);notes.push({on:cur.s*hop,off:(cur.e+1)*hop,m:mid[mid.length>>1]});}cur=null;};
+ for(let i=0;i<mm.length;i++){const v=mm[i];
+  if(v==null){if(cur&&i-cur.e>2)flush();continue;}
+  if(!cur){cur={s:i,e:i,p:[v],pk:F[i].e};continue;}
+  const rec=cur.p.slice(-8).sort((a,b)=>a-b),md=rec[rec.length>>1];
+  if(Math.abs(v-md)>0.8&&cur.p.length>=6){let ok=0;for(let k=1;k<=3;k++){const w=mm[i+k];if(w!=null&&Math.abs(w-md)>0.8&&Math.abs(w-v)<0.8)ok++;}if(ok>=2){flush();cur={s:i,e:i,p:[v],pk:F[i].e};continue;}}
+  if(cur.p.length>=8){let mn=1e9;for(let k=Math.max(cur.s,i-6);k<i;k++)mn=Math.min(mn,F[k].e);if(mn<0.45*cur.pk&&F[i].e>1.8*mn&&F[i].e>0.6*cur.pk){flush();cur={s:i,e:i,p:[v],pk:F[i].e};continue;}}
+  cur.e=i;cur.p.push(v);cur.pk=Math.max(cur.pk,F[i].e);}
+ flush();notes.forEach((n,i)=>{n.gap=i?n.on-notes[i-1].off:n.on;n.dur=n.off-n.on;});return notes;}
+function styAlign(R,X){const Y=[];R.lines.forEach((L,li)=>L.syl.forEach((s,si)=>Y.push({li,si,first:si===0,last:si===L.syl.length-1,stress:s.stress,open:s.open})));
+ const N=Y.length,M=X.length,INF=1e9;if(!N||!M)return null;
+ const D=Array.from({length:N+1},()=>new Float64Array(M+1).fill(INF)),B=Array.from({length:N+1},()=>new Int8Array(M+1));D[0][0]=0;
+ const cm=(i,j)=>{const y=Y[i],x=X[j];let c=0;if(y.first&&i>0){if(x.gap>=0.3)c-=0.6;else if(x.gap<0.12)c+=0.5;}else if(!y.first&&x.gap>=0.45)c+=0.5;if(y.last&&y.stress&&y.open&&x.dur<0.15)c+=0.3;return c;};
+ for(let i=0;i<=N;i++)for(let j=0;j<=M;j++){const d=D[i][j];if(d>=INF)continue;
+  if(i<N&&j<M){const c=d+cm(i,j);if(c<D[i+1][j+1]){D[i+1][j+1]=c;B[i+1][j+1]=1;}}
+  if(j<M&&i>0){const c=d+0.45+(X[j].gap>0.25?0.6:0);if(c<D[i][j+1]){D[i][j+1]=c;B[i][j+1]=2;}}
+  if(i<N&&j>0&&i>0){const c=d+0.7+(Y[i].first?0.8:0);if(c<D[i+1][j]){D[i+1][j]=c;B[i+1][j]=3;}}
+  if(j<M&&i===0){const c=d+0.3;if(c<D[0][j+1]){D[0][j+1]=c;B[0][j+1]=2;}}}
+ let j=M,i=N;const own=new Array(N).fill(-1),merged=new Array(N).fill(false);
+ while(i>0||j>0){const b=B[i][j];if(b===1){own[i-1]=j-1;i--;j--;}else if(b===2){j--;}else if(b===3){merged[i-1]=true;i--;}else break;}
+ for(let k=0;k<N;k++)if(merged[k]&&own[k]<0){let q=k-1;while(q>=0&&own[q]<0)q--;own[k]=q>=0?own[q]:-1;}
+ const midi=R.lines.map(L=>L.syl.map(()=>null));let fresh=0,starts=0,startsOk=0;
+ Y.forEach((y,k)=>{if(own[k]>=0){midi[y.li][y.si]=Math.round(X[own[k]].m*10)/10;if(!merged[k])fresh++;}if(y.first&&k>0&&!merged[k]&&own[k]>=0){starts++;if(X[own[k]].gap>=0.25)startsOk++;}});
+ return {midi,fresh,total:N,lineOK:starts?startsOk/starts:1};}
+function styFlat(sm,useLyMe,params){const r=LyMe.extract(sm.text,{dir:"pop",title:sm.title||"",style:params||null});
+ return r.lines.map((L,li)=>L.syl.map((s,si)=>{const v=sm.midi[li]&&sm.midi[li][si];return {a:r.midi(s.step),b:v==null?null:v};}));}
+function styErr(params,samples){let E=0,K=0,hit=0;
+ samples.forEach(sm=>{const ls=styFlat(sm,true,params);let sa=0,sb=0,n=0;ls.forEach(L=>L.forEach(p=>{if(p.b!=null){sa+=p.a;sb+=p.b;n++;}}));if(!n)return;const ma=sa/n,mb=sb/n;let e=0,k=0,e2=0,k2=0;
+  ls.forEach(L=>{let prev=null;L.forEach(p=>{if(p.b==null){prev=null;return;}const d=Math.abs((p.a-ma)-(p.b-mb));e+=d;k++;if(d<=1.5)hit++;if(prev){e2+=Math.abs((p.a-prev.a)-(p.b-prev.b));k2++;}prev=p;});});
+  E+=(e/k+0.5*(k2?e2/k2:0))*k;K+=k;});
+ return {err:K?E/K:0,hit:K?hit/K:0};}
+function styPen(p,n){let s=0;for(const k in STY_GRID){const g=STY_GRID[k];s+=Math.abs(g.indexOf(p[k])-g.indexOf(STY_DEF[k]));}return 0.015*s/Math.sqrt(Math.max(1,n||1));}
+async function styTrain(samples,prog){let p={...STY_DEF};const before=styErr(null,samples);let cur=styErr(p,samples),curS=cur.err+styPen(p,samples.length);
+ const keys=Object.keys(STY_GRID),total=3*keys.reduce((a,k)=>a+STY_GRID[k].length,0);let ev=0;
+ for(let pass=0;pass<3;pass++){let changed=false;
+  for(const k of keys){let bv=p[k],bs=curS,br=cur;for(const v of STY_GRID[k]){ev++;if(v===p[k])continue;const q={...p,[k]:v};const r=styErr(q,samples),sc=r.err+styPen(q,samples.length);if(sc<bs-0.002){bs=sc;bv=v;br=r;}if(ev%4===0){prog(ev/total);await yieldUI();}}
+   if(bv!==p[k]){p={...p,[k]:bv};curS=bs;cur=br;changed=true;}}
+  if(!changed)break;}
+ prog(1);return {params:p,before,after:cur};}
+function styStats(samples,lyme){let n=0,rep=0,stp=0,lp=0,ends=0,low=0;const all=[],ch=[],vs=[];
+ samples.forEach(sm=>{const r=LyMe.extract(sm.text,{dir:"pop",title:sm.title||""});r.lines.forEach((L,li)=>{const v=L.syl.map((s,si)=>{const b=sm.midi[li]&&sm.midi[li][si];return b==null?null:(lyme?r.midi(s.step):b);}).filter(x=>x!=null);if(v.length<2)return;
+  all.push(...v);if(L.sec==="chorus")ch.push(...v);else if(L.sec==="verse")vs.push(...v);
+  for(let i=1;i<v.length;i++){const d=Math.abs(v[i]-v[i-1]);n++;if(d<0.5)rep++;else if(d<=2.5)stp++;if(d>=4.5)lp++;}
+  const mu=v.reduce((a,b)=>a+b,0)/v.length;ends++;if(v[v.length-1]<mu-0.5)low++;});});
+ const srt=all.slice().sort((a,b)=>a-b),q=f=>srt[Math.min(srt.length-1,Math.floor(f*srt.length))],avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
+ return n?{step:(rep+stp)/n,leap:lp/n,rep:rep/n,range:srt.length?q(0.95)-q(0.05):0,lift:ch.length&&vs.length?avg(ch)-avg(vs):null,low:ends?low/ends:0}:null;}
+function stySay(p){const o=[];
+ if(p.step<=0.6)o.push("Bigger jumps allowed: you leap more than LyMe’s default.");else if(p.step>=1.3)o.push("Smoother lines: you move by step more than LyMe’s default.");
+ if(p.rep<=0.5)o.push("Repeated notes are welcome: you sit on a note to land a point.");else if(p.rep>=1.5)o.push("Fewer repeated notes: your lines keep moving.");
+ if(p.big>=1.4)o.push("Big held words get big leaps.");else if(p.big<=0)o.push("Even big words stay close to the line.");
+ if(p.arc>=1.6)o.push("Lines arch more, rising to a peak.");else if(p.arc<=0.6)o.push("Flatter, more conversational line shapes.");
+ if(p.mid<=0.06)o.push("Wider range: you use more of your voice.");else if(p.mid>=0.16)o.push("Tighter range: you keep melodies close.");
+ if(p.lift>=2)o.push("Choruses jump up "+p.lift+" scale steps higher than LyMe would place them.");else if(p.lift===1)o.push("Choruses sit one step higher than LyMe’s default.");else if(p.lift<0)o.push("Choruses sit lower than LyMe’s default.");
+ return o.length?o:["Your instincts already line up closely with LyMe’s defaults."];}
+const pct=x=>Math.round(x*100)+"%";
+function styUI(){const el=$("sty-card");if(!el)return;const has=STY.params&&STY.samples.length;
+ if(!has){el.innerHTML=`<p class="clear">No songs yet. Add one you wrote and sang, and LyMe will start scoring melodies your way.</p><div class="sty-acts"><button type="button" class="tb do" data-sty="add">Add a song</button></div>`;}
+ else{const you=styStats(STY.samples,false),ly=styStats(STY.samples,true),p=STY.params;
+  const row=(k,a,b)=>`<tr><th scope="row">${k}</th><td>${a}</td><td>${b}</td></tr>`;
+  const st=you&&ly?[row("Moves by step or repeats",pct(you.step),pct(ly.step)),row("Leaps of 5+ semitones",Math.round(you.leap*100)+" per 100 notes",Math.round(ly.leap*100)+" per 100 notes"),row("Repeated notes",pct(you.rep),pct(ly.rep)),row("Range",(you.range/12).toFixed(1)+" octaves",(ly.range/12).toFixed(1)+" octaves"),you.lift!=null?row("Chorus lift over verse",(you.lift>=0?"+":"")+you.lift.toFixed(1)+" semitones",(ly.lift>=0?"+":"")+(ly.lift||0).toFixed(1)+" semitones"):"",row("Lines that end low",pct(you.low),pct(ly.low))].join(""):"";
+  const b=STY.before,a=STY.after,gain=b&&a&&b.err>0?Math.max(0,Math.round(100*(b.err-a.err)/b.err)):0;
+  const head=gain>=3?`LyMe now matches your melodies <b>${gain}% closer</b>`:`Your melodies already line up with <b>LyMe’s defaults</b>`;
+  el.innerHTML=`<div class="sty-head"><div><p class="sty-big">${head}</p><p class="muted">Average distance from your melodies: ${b?b.err.toFixed(1):"–"} semitones with LyMe’s defaults, <b>${a?a.err.toFixed(1):"–"}</b> with your style. Learned from ${STY.samples.length} song${STY.samples.length===1?"":"s"}.</p></div>
+   <label class="sty-sw"><input type="checkbox" id="sty-on" ${STY.on?"checked":""}> <span>Use my style</span></label></div>
+   <ul class="sty-say">${stySay(p).map(t=>`<li>${esc(t)}</li>`).join("")}</ul>
+   <div class="scroll"><table class="sty-t"><thead><tr><th>What LyMe heard</th><th>You</th><th>LyMe default</th></tr></thead><tbody>${st}</tbody></table></div>
+   <ul class="sty-songs">${STY.samples.map(s=>`<li><span><b>${esc(s.title)}</b> · matched ${pct(s.fresh/s.total)} of ${s.total} syllables · ${ago(s.date)}</span><button type="button" class="sa${STY_DEL===s.id?" arm":""}" data-sty-del="${s.id}">${STY_DEL===s.id?"Sure?":"Remove"}</button></li>`).join("")}</ul>
+   <div class="sty-acts"><button type="button" class="tb do" data-sty="add">Add another song</button><button type="button" class="tb${STY_DEL==="all"?" arm":""}" data-sty-del="all">${STY_DEL==="all"?"Sure? Delete all":"Delete all style data"}</button></div>`;}
+ $("sty-foot").hidden=false;}
+function styMsg(t){$("sty-msg").innerHTML=t;}
+function styReady(){$("sty-go").disabled=!(TCH&&TCH.blob&&$("sty-ly").value.trim()&&$("sty-ok").checked&&!TCH.busy);}
+function styOpen(){const f=$("sty-form");f.hidden=false;TCH={blob:null,busy:false};$("sty-ly").value=S.text;$("sty-src").textContent="";$("sty-ok").checked=false;styMsg("");styReady();f.scrollIntoView({behavior:"smooth",block:"nearest"});}
+function styClose(){if(TCH&&TCH.rec){try{TCH.rec.stop();}catch(e){}}$("sty-form").hidden=true;TCH=null;}
+async function styRetrain(note){if(!STY.samples.length){STY.params=null;STY.before=STY.after=null;stySave();styUI();render();return;}
+ const r=await styTrain(STY.samples,f=>styMsg((note||"Learning your style… ")+pct(f)));STY.params=r.params;STY.before=r.before;STY.after=r.after;stySave();styUI();render();}
+async function styGo(){if(!TCH||!TCH.blob||TCH.busy)return;const text=$("sty-ly").value.trim();TCH.busy=true;styReady();
+ try{styMsg("Reading your recording…");let au;try{au=await styDecode(TCH.blob);}catch(e){styMsg("LyMe couldn’t read that file. Try an MP3, M4A or WAV of your voice.");return;}
+  const {F,hop}=await styTrack(au.x,au.sr,f=>styMsg("Listening for your notes… "+pct(f)));
+  const X=styNotes(F,hop);const R=LyMe.extract(text,{dir:"pop"});const N=R.lines.reduce((a,L)=>a+L.syl.length,0);
+  if(!N){styMsg("Add the lyric you sang first.");return;}
+  if(N<20){styMsg(`That’s only ${N} syllables. Sing at least four lines, about 20 syllables, so LyMe has enough to learn from.`);return;}
+  if(X.length<Math.max(6,N*0.5)){styMsg(`LyMe heard ${X.length} clear notes but your lyric has ${N} syllables. Try a take with just your voice, closer to the mic, or check that the lyric matches what you sang.`);return;}
+  let en=0,vo=0;F.forEach(f=>{if(f.e>0.05){en++;if(f.f)vo++;}});
+  if(en&&vo/en<0.6){styMsg("This sounds like a full mix: LyMe could only hear a clear single voice "+pct(vo/en)+" of the time. Upload just the vocal (an a cappella take or a vocal stem), or record yourself singing.");return;}
+  styMsg(`Heard ${X.length} notes. Lining them up with your ${N} syllables…`);await yieldUI();
+  const al=styAlign(R,X);const extra=al?(X.length-al.fresh)/X.length:1,phrases=X.filter(x=>x.gap>=0.25).length,lines=R.lines.filter(L=>L.syl.length).length;
+  if(al&&(extra>0.35||(extra>0.15&&Math.abs(phrases-lines)>Math.max(2,0.3*lines)))){styMsg(`This take doesn’t seem to match the lyric: LyMe heard about ${phrases} sung phrases and ${X.length} notes, but the lyric has ${lines} lines and ${N} syllables. Check that the lyric is exactly what you sang, including repeats.`);return;}
+  if(!al||al.fresh/N<0.6||al.lineOK<0.5){styMsg(`LyMe could only follow ${al?pct(al.fresh/N):"0%"} of your lyric in this take, so it didn’t learn from it. Leave a small breath between lines, sing just the lyric above, and use a voice-only take.`);return;}
+  const title=(text===S.text&&S.title)?S.title:songName({text});
+  STY.samples.push({id:newId(),title,text,midi:al.midi,fresh:al.fresh,total:al.total,date:Date.now()});
+  await styRetrain(`Matched ${pct(al.fresh/N)} of your syllables. Learning your style… `);
+  const g=STY.before&&STY.after&&STY.before.err>0?Math.max(0,Math.round(100*(STY.before.err-STY.after.err)/STY.before.err)):0;
+  $("sty-form").hidden=true;TCH=null;styMsg("");exsty(g>=3?`Learned from “${title}”. LyMe now matches your melodies ${g}% closer.`:`Learned from “${title}”. Your instincts already match LyMe’s defaults, so it kept them.`);
+ }finally{if(TCH){TCH.busy=false;styReady();}}}
+function exsty(t){const el=$("sty-done");el.textContent=t;el.hidden=!t;}
+async function styRec(){const b=$("sty-rec");if(TCH&&TCH.rec){TCH.rec.stop();return;}
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){styMsg("This browser can’t record here. Upload a recording instead, or open the offline LyMe Demo file in Chrome.");return;}
+ let ms;try{ms=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}});}catch(e){styMsg("LyMe couldn’t use your microphone. Allow mic access and try again, or upload a recording.");return;}
+ stop();const ch=[];const rec=new MediaRecorder(ms);TCH.rec=rec;const t0=Date.now();
+ rec.ondataavailable=e=>{if(e.data&&e.data.size)ch.push(e.data);};
+ rec.onstop=()=>{ms.getTracks().forEach(t=>t.stop());clearInterval(TCH&&TCH.tm);if(!TCH)return;TCH.rec=null;TCH.blob=new Blob(ch,{type:rec.mimeType||"audio/webm"});b.textContent="Record again";b.classList.remove("rec");$("sty-src").textContent="Your recording, "+fmtT((Date.now()-t0)/1000);styReady();};
+ rec.start();b.classList.add("rec");b.textContent="Stop recording · 0:00";styMsg("Recording. Sing the lyric above, with a small breath between lines.");
+ TCH.tm=setInterval(()=>{const s=(Date.now()-t0)/1000;b.textContent="Stop recording · "+fmtT(s);if(s>300)rec.stop();},500);}
+function fmtT(s){s=Math.round(s);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");}
+$("sty-file").addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(!f||!TCH)return;TCH.blob=f;$("sty-src").textContent=f.name;styMsg("");styReady();e.target.value="";});
+$("sty-rec").addEventListener("click",styRec);
+$("sty-ly").addEventListener("input",styReady);$("sty-ok").addEventListener("change",styReady);
+$("sty-go").addEventListener("click",styGo);$("sty-cancel").addEventListener("click",styClose);
+$("sty-cur").addEventListener("click",()=>{$("sty-ly").value=S.text;styReady();});
+$("sty-card").addEventListener("click",e=>{const a=e.target.closest("[data-sty]"),d=e.target.closest("[data-sty-del]");
+ if(a&&a.dataset.sty==="add"){exsty("");styOpen();return;}
+ if(d){const id=d.dataset.styDel;if(STY_DEL!==id){STY_DEL=id;clearTimeout(styDT);styDT=setTimeout(()=>{STY_DEL="";styUI();},3500);styUI();return;}STY_DEL="";
+  if(id==="all"){STY={on:true,params:null,samples:[]};try{localStorage.removeItem("lyme-style");}catch(e){}styUI();render();exsty("All style data deleted from this device.");return;}
+  STY.samples=STY.samples.filter(s=>s.id!==id);styUI();styRetrain("Relearning without that song… ").then(()=>exsty(STY.samples.length?"Removed. LyMe relearned from your remaining songs.":"Removed. LyMe is back to its default style."));}});
+$("sty-card").addEventListener("change",e=>{if(e.target.id==="sty-on"){STY.on=e.target.checked;stySave();render();exsty(STY.on?"Your style is on.":"Your style is off. LyMe is using its defaults.");}});
+styUI();
 
 libInit();
 }
