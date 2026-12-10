@@ -1046,19 +1046,31 @@ async function makeZip(files){const enc=new TextEncoder();const parts=[],cen=[];
   off+=30+nm.length+data.length;}
  const cs=cen.reduce((a,x)=>a+x.byteLength,0);const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
  return new Blob([...parts,...cen,e],{type:"application/zip"});}
+const HITG={pop:{g:"Radio-ready modern pop hit, chart-topping mainstream sound",i:"bright synths, punchy drums and warm bass",v:"confident, emotive lead vocal with stacked harmonies in the chorus"},
+ rnb:{g:"Radio-ready modern R&B hit, chart-topping contemporary R&B",i:"smooth Rhodes keys, deep 808 bass, crisp snaps and hi-hats",v:"silky, soulful lead vocal with tasteful ad-libs and stacked harmonies"},
+ country:{g:"Radio-ready modern country hit, chart-topping country pop",i:"acoustic and electric guitars, steel guitar accents, punchy live drums",v:"warm, heartfelt lead vocal with big harmonies in the chorus"},
+ rap:{g:"Radio-ready melodic hip-hop hit, chart-topping melodic rap",i:"hard-hitting 808s, crisp trap hi-hats, atmospheric keys",v:"melodic sung-rap lead with a big sung hook and layered ad-libs"},
+ classic:{g:"Radio-ready timeless pop hit, chart-topping singer-songwriter pop",i:"piano, acoustic guitar and lush strings",v:"clear, expressive lead vocal with warm harmonies in the chorus"}};
+function hitStyle(){const R=S.res,ls=R.lines.filter(L=>L.syl.length),G=HITG[S.dir]||HITG.pop;
+ const lift=ls.some(L=>L.sec==="chorus")&&ls.some(L=>L.sec!=="chorus"),t=S.tempo;
+ const mood=R.mode==="minor"?"emotional, moody and bittersweet":"uplifting, emotional and feel-good";
+ const pace=t>=118?"upbeat, high-energy groove":t<=84?"slow-burning, mid-tempo groove":"mid-tempo, head-nodding groove";
+ const style=[G.g,mood,pace,G.i,G.v,"instantly catchy earworm hook",lift?"low conversational verses building to a huge sing-along chorus that lifts higher":"hook-first melody with a huge sing-along chorus","tight radio-length arrangement with a short intro","around "+t+" bpm in "+R.key,S.dir==="classic"?"classic, singable chord changes":R.loop+" progression","polished radio-ready mix, vocal-forward, wide stereo, professional mastering, hi-fi"].join(", ");
+ const exclude=["lo-fi","demo quality","muffled mix","out-of-tune vocals","long intro"].join(", ");
+ return {style:style.slice(0,990),exclude};}
 function sunoParts(){const R=S.res;const ls=R.lines.filter(L=>L.syl.length);const tagged=[];let sec=null,stz=null;
  ls.forEach(L=>{if(L.sec!==sec||L.stz!==stz){if(tagged.length)tagged.push("");tagged.push("["+(SECN[L.sec]||"Verse")+"]");sec=L.sec;stz=L.stz;}tagged.push(L.text);});
- const lift=ls.some(L=>L.sec==="chorus")&&ls.some(L=>L.sec!=="chorus");
- const style=[R.genre.toLowerCase(),S.tempo+" bpm",R.key,R.loop+" progression","catchy stepwise lead vocal",lift?"low conversational verse, chorus lifts higher":"hook-first melody"].join(", ");if(S.form==="full"&&S.plan)return {style,tagged:songTagged()};return {style,tagged};}
-function sunoText(audioName){const {style,tagged}=sunoParts();const o=[];
+ const {style,exclude}=hitStyle();if(S.form==="full"&&S.plan)return {style,exclude,tagged:songTagged()};return {style,exclude,tagged};}
+function sunoText(audioName){const {style,exclude,tagged}=sunoParts();const o=[];
  o.push("TAKE IT TO SUNO — "+title());o.push(factsLine());o.push("");
  o.push("To keep LyMe’s melody, use Cover. Pasting these lyrics into Suno’s normal Create box makes Suno write its own melody instead.");o.push("");
  o.push("1. In Suno, upload the audio file from this pack: "+audioName);
  o.push("2. Open that song’s menu and choose Cover.");
- o.push("3. Paste the Style of Music below into the style box. Add a singer if you want one, e.g. “warm male vocal”.");
- o.push("4. Paste the Lyrics below, unchanged. Don’t skip this: Suno can’t make out LyMe Voice’s words, so without them it guesses, and the guesses are wrong.");
- o.push("5. Generate a few takes and keep the closest. A Cover follows the melody closely, but not note for note.");o.push("");
- o.push("Style of Music:");o.push(style);o.push("");o.push("Lyrics:");o.push(...tagged);o.push("");o.push("Made with LyMe · Lyric Music Sheet");return o.join("\n");}
+ o.push("3. Paste the Style of Music below into the Styles box. It’s written to push Suno toward a polished, radio-ready hit. To pick a singer, change “lead vocal” to the voice you want, e.g. “warm male lead vocal”.");
+ o.push("4. If your plan shows Exclude Styles (under Advanced Options), switch it on and paste the Exclude Styles line below. It keeps Suno away from demo-quality sound.");
+ o.push("5. Paste the Lyrics below, unchanged. Don’t skip this: Suno can’t make out LyMe Voice’s words, so without them it guesses, and the guesses are wrong.");
+ o.push("6. Generate a few takes and keep the one that sounds most like a hit and stays closest to the melody. A Cover follows the melody closely, but not note for note.");o.push("");
+ o.push("Style of Music:");o.push(style);o.push("");o.push("Exclude Styles:");o.push(exclude);o.push("");o.push("Lyrics:");o.push(...tagged);o.push("");o.push("Made with LyMe · Lyric Music Sheet");return o.join("\n");}
 function songEvents(){const R=S.res;const notes=[],chords=[];const push=(L,x,i,sh)=>notes.push({t:x.t+sh,d:x.dur,m:R.midi(x.step),text:x.text,first:x.first,wend:i===L.syl.length-1||L.syl[i+1].first});
  if(S.form==="full"&&S.plan){const pl=S.plan;pl.segs.forEach(sg=>{if(sg.lines)sg.lines.forEach(L=>L.syl.forEach((x,i)=>push(L,x,i,sg.shift)));});pl.chords.forEach((c,b)=>{if(c)chords.push({t:b*16,d:pl.chords[b+1]===null?32:16,c});});return {notes,chords,steps:pl.bars*16};}
  const ls=R.lines.filter(L=>L.syl.length);const off=Math.floor(ls[0].start/16)*16;ls.forEach(L=>L.syl.forEach((x,i)=>push(L,x,i,-off)));const bars=Math.ceil((ls[ls.length-1].stop-off+1)/16);
@@ -1159,7 +1171,7 @@ function songSheet(){const R=S.res;const ls=R.lines.filter(L=>L.syl.length);cons
   o.push(cl);o.push(L.text);o.push("  melody: "+L.syl.map(x=>x.text+" "+nm(R.midi(x.step))).join(" · "));tagged.push(L.text);});
  const lift=ls.some(L=>L.sec==="chorus")&&ls.some(L=>L.sec!=="chorus");
  o.push("");o.push("— For Suno —");o.push("Style of Music:");
- o.push([R.genre.toLowerCase(),S.tempo+" bpm",R.key,R.loop+" progression","catchy stepwise lead vocal",lift?"low conversational verse, chorus lifts higher":"hook-first melody"].join(", "));
+ {const hs=hitStyle();o.push(hs.style);o.push("Exclude Styles: "+hs.exclude);}
  o.push("(To keep this melody in Suno, upload the LyMe demo audio and choose Cover. The Take it to Suno pack has the steps.)");o.push("");o.push("Lyrics:");o.push(...sunoParts().tagged);
  o.push("");o.push("Made with LyMe · Lyric Music Sheet");return o.join("\n");}
 function project(){return JSON.stringify({app:"LyMe",v:1,title:S.title||"",text:S.text,dir:S.dir,section:S.section,mood:S.mood,tempo:S.tempo,form:S.form,chords:S.chords,drums:S.drums,stress:S.stress,pitch:S.pitch},null,2);}
